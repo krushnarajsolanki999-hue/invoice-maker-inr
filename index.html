@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Create and print INR invoices with discount and split GST, entirely in your browser.">
+  <title>Invoice Maker INR</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">₹</span><div><strong>Invoice Maker</strong><small>INR · India</small></div></div>
+    <button id="print" type="button" class="primary">Print / Save as PDF</button>
+  </header>
+  <main class="workspace">
+    <section class="editor" aria-label="Invoice editor">
+      <div class="editor-heading"><h1>Build your invoice</h1><p>Fill in the details to update your invoice instantly.</p></div>
+      <div class="draft-actions">
+        <button type="button" id="save">Save draft</button>
+        <button type="button" id="load">Load draft</button>
+        <button type="button" id="reset" class="subtle">Reset</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <form id="invoice-form" autocomplete="off">
+        <fieldset>
+          <legend>Invoice details</legend>
+          <div class="form-grid">
+            <label>Invoice number<input name="number" placeholder="INV-001"></label>
+            <label>Invoice date<input name="date" type="date"></label>
+            <label>Due date<input name="due" type="date"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Business details</legend>
+          <div class="form-grid">
+            <label class="wide">Business name<input name="businessName" placeholder="Your business name"></label>
+            <label class="wide">Address<textarea name="businessAddress" rows="2" placeholder="Street, city, state, PIN"></textarea></label>
+            <label>Phone<input name="businessPhone" type="tel" placeholder="+91"></label>
+            <label>Email<input name="businessEmail" type="email" placeholder="you@example.com"></label>
+            <label class="wide">GSTIN (optional)<input name="businessGstin" maxlength="15" placeholder="15-character GSTIN"></label>
+          </div>
+          <label class="logo-label">Business logo (optional)<input id="logo-upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+          <button type="button" id="remove-logo" class="subtle" hidden>Remove logo</button>
+        </fieldset>
+        <fieldset>
+          <legend>Client details</legend>
+          <div class="form-grid">
+            <label class="wide">Client name<input name="clientName" placeholder="Client or company name"></label>
+            <label class="wide">Address<textarea name="clientAddress" rows="2" placeholder="Street, city, state, PIN"></textarea></label>
+            <label>Phone<input name="clientPhone" type="tel" placeholder="+91"></label>
+            <label>Email<input name="clientEmail" type="email" placeholder="client@example.com"></label>
+            <label class="wide">GSTIN (optional)<input name="clientGstin" maxlength="15" placeholder="15-character GSTIN"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Line items</legend>
+          <div id="items"></div>
+          <button type="button" id="add-item" class="add">+ Add line item</button>
+        </fieldset>
+        <fieldset>
+          <legend>Discount &amp; GST</legend>
+          <div class="form-grid">
+            <label>Discount (%)<input name="discount" type="number" min="0" max="100" step="0.01" inputmode="decimal"></label>
+            <label>GST rate<select name="gstRate"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></label>
+          </div>
+          <label class="toggle"><input type="checkbox" name="gstEnabled"> Apply GST (CGST + SGST)</label>
+        </fieldset>
+      </form>
+    </section>
+    <section class="preview-section" aria-label="Invoice preview">
+      <div class="preview-heading"><h2>Live preview</h2><span>A4 · 210 × 297 mm</span></div>
+      <article id="invoice" class="invoice" aria-label="Printable invoice">
+        <div class="invoice-top">
+          <div class="issuer">
+            <img id="preview-logo" class="preview-logo" alt="Business logo" hidden>
+            <h2 id="p-businessName">Your business</h2>
+            <div id="p-businessAddress" class="multiline"></div>
+            <div id="p-businessPhone"></div>
+            <div id="p-businessEmail"></div>
+            <div id="p-businessGstin"></div>
+          </div>
+          <div class="invoice-title">
+            <h2>INVOICE</h2><p id="p-number"></p>
+          </div>
+        </div>
+        <div class="invoice-meta">
+          <div class="client">
+            <h3>BILL TO</h3>
+            <strong id="p-clientName">Client name</strong>
+            <div id="p-clientAddress" class="multiline"></div>
+            <div id="p-clientPhone"></div>
+            <div id="p-clientEmail"></div>
+            <div id="p-clientGstin"></div>
+          </div>
+          <dl class="dates">
+            <dt>Invoice date</dt><dd id="p-date"></dd>
+            <dt>Due date</dt><dd id="p-due"></dd>
+          </dl>
+        </div>
+        <table class="invoice-items">
+          <thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+          <tbody id="preview-items"></tbody>
+        </table>
+        <div class="invoice-summary">
+          <dl>
+            <div><dt>Subtotal</dt><dd id="subtotal"></dd></div>
+            <div id="discount-row" hidden><dt id="discount-label">Discount</dt><dd id="discount-total"></dd></div>
+            <div id="taxable-row" hidden><dt>Taxable amount</dt><dd id="taxable"></dd></div>
+            <div id="cgst-row" hidden><dt id="cgst-label">CGST</dt><dd id="cgst"></dd></div>
+            <div id="sgst-row" hidden><dt id="sgst-label">SGST</dt><dd id="sgst"></dd></div>
+            <div id="tax-row" hidden><dt>Total GST</dt><dd id="tax"></dd></div>
+            <div class="grand"><dt>Grand total <small>INR</small></dt><dd id="grand-total"></dd></div>
+          </dl>
+        </div>
+        <p class="invoice-note">All amounts are in Indian Rupees (INR).</p>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
